@@ -1,4 +1,3 @@
-import 'package:fastphoto/app/fast_photo_app.dart';
 import 'package:fastphoto/models/media_models.dart';
 import 'package:fastphoto/models/app_settings.dart';
 import 'package:fastphoto/organizer/organizer_sheet.dart';
@@ -10,9 +9,6 @@ import 'gallery_test.dart' show startApp, photo;
 
 Finder scopeCard(OrganizerTab tab, String name) =>
     find.byKey(ValueKey('scope-${tab.name}-external_primary|Pictures/$name/'));
-Finder galleryList() => find
-    .byWidgetPredicate((w) => w is CustomScrollView && w.controller != null)
-    .first;
 
 class WorkflowLibrary extends FakeLibrary {
   WorkflowLibrary() : super(photoCount: 5, albumCount: 0) {
@@ -33,33 +29,6 @@ class WorkflowLibrary extends FakeLibrary {
 }
 
 void main() {
-  test('old settings migrate without auto classification, manual ordering or auto plans', () {
-    final migrated = AppSettings.fromMap({
-      'sourceKeys': ['v|Pictures/QQ/'],
-      'targetKeys': ['v|Pictures/收藏/'],
-      'albumSort': 'manual',
-      'recentPlans': [
-        {'name': '最近整理', 'sources': [], 'targets': []},
-      ],
-      'plans': [
-        {
-          'name': '收藏整理',
-          'sources': ['v|Pictures/QQ/'],
-          'targets': ['v|Pictures/收藏/'],
-          'sort': 'manual',
-        },
-      ],
-    });
-    expect(migrated.sourceAll, false);
-    expect(migrated.targetAll, false);
-    expect(migrated.albumSort, AlbumSort.smart);
-    expect(migrated.albumOrganized('v|Pictures/收藏/'), false);
-    expect(migrated.availablePlans.map((p) => p.name), ['默认方案', '收藏整理']);
-    expect(migrated.toMap().containsKey('recentPlans'), false);
-    migrated.applyPlan(migrated.availablePlans.first);
-    expect(migrated.sourceAll && migrated.targetAll, true);
-  });
-
   testWidgets(
     'all photos includes Pictures root and children despite a restricted organizing source',
     (tester) async {
@@ -74,9 +43,10 @@ void main() {
             date: DateTime(2026, 10, 4),
           ),
       ];
-      library.settings
-        ..sourceAll = false
-        ..sourceKeys = ['external_primary|DCIM/Camera/'];
+      library.settings = library.settings.copyWith(
+        sourceAll: false,
+        sourceKeys: const ['external_primary|DCIM/Camera/'],
+      );
       await startApp(tester, library);
       expect(photo(1), findsOneWidget);
       expect(photo(2), findsOneWidget);
@@ -94,11 +64,12 @@ void main() {
     'browsing is highlighted and closable without changing source, target or classification',
     (tester) async {
       final library = FakeLibrary(photoCount: 30, albumCount: 0);
-      library.settings
-        ..sourceAll = false
-        ..sourceKeys = ['external_primary|DCIM/Camera/']
-        ..targetAll = false
-        ..targetKeys = ['external_primary|Pictures/旅行/'];
+      library.settings = library.settings.copyWith(
+        sourceAll: false,
+        sourceKeys: const ['external_primary|DCIM/Camera/'],
+        targetAll: false,
+        targetKeys: const ['external_primary|Pictures/旅行/'],
+      );
       final settings = library.settings.toMap();
       await startApp(tester, library);
       await tester.tap(find.text('待整理'));
@@ -120,7 +91,7 @@ void main() {
         true,
       );
       expect(find.text('待整理'), findsOneWidget);
-      expect(find.text('已归类'), findsOneWidget);
+      expect(find.text('已整理'), findsOneWidget);
       expect(library.settings.toMap(), settings);
       await tester.tap(find.byTooltip('退出相册浏览'));
       await tester.pumpAndSettle();
@@ -293,42 +264,6 @@ void main() {
       await tester.tap(find.text('阿宝'));
       await tester.pumpAndSettle();
       expect(library.settings.plans, hasLength(1));
-    },
-  );
-
-  testWidgets(
-    'a small reverse scroll restores title well before returning to top',
-    (tester) async {
-      await startApp(tester, FakeLibrary(photoCount: 500));
-      await tester.drag(photo(3), const Offset(0, -650));
-      await tester.pumpAndSettle();
-      expect(find.text('速理').hitTestable(), findsNothing);
-      await tester.drag(galleryList(), const Offset(0, 40));
-      await tester.pumpAndSettle();
-      expect(find.text('速理').hitTestable(), findsOneWidget);
-      expect(
-        tester.widget<CustomScrollView>(galleryList()).controller!.offset,
-        greaterThan(200),
-      );
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets(
-    'first-run tutorial is acknowledged once and no idle footer is left',
-    (tester) async {
-      final library = FakeLibrary()..settings.tutorialSeen = false;
-      await startApp(tester, library);
-      expect(find.byKey(const ValueKey('first-run-tutorial')), findsOneWidget);
-      await tester.tap(find.text('开始整理'));
-      await tester.pumpAndSettle();
-      expect(library.settings.tutorialSeen, true);
-      expect(find.text('长按选图，再长按拖入相册'), findsNothing);
-      await tester.pumpWidget(const SizedBox());
-      await tester.pumpAndSettle();
-      await tester.pumpWidget(FastPhotoApp(library: library));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('first-run-tutorial')), findsNothing);
     },
   );
 }

@@ -1,3 +1,14 @@
+enum PhotoPermission {
+  full,
+  limited,
+  denied;
+
+  factory PhotoPermission.fromName(String? name) => values.firstWhere(
+    (value) => value.name == name,
+    orElse: () => PhotoPermission.denied,
+  );
+}
+
 class Photo {
   const Photo({
     required this.id,
@@ -9,7 +20,6 @@ class Photo {
     this.height = 0,
     this.rotation = 0,
     this.size = 0,
-    this.copyAlbums = const [],
     this.copyAlbumKeys = const [],
     this.modified = 0,
   });
@@ -25,7 +35,6 @@ class Photo {
     height: (m['height'] as num?)?.toInt() ?? 0,
     rotation: (m['rotation'] as num?)?.toInt() ?? 0,
     size: (m['size'] as num?)?.toInt() ?? 0,
-    copyAlbums: (m['copyAlbums'] as List?)?.cast<String>() ?? const [],
     copyAlbumKeys: (m['copyAlbumKeys'] as List?)?.cast<String>() ?? const [],
     modified: (m['modified'] as num?)?.toInt() ?? 0,
   );
@@ -40,7 +49,9 @@ class Photo {
     return rotation % 180 == 90 ? height / width : width / height;
   }
 
-  final List<String> copyAlbums, copyAlbumKeys;
+  final List<String> copyAlbumKeys;
+  List<String> get copyAlbums =>
+      copyAlbumKeys.map((key) => key.substring(key.indexOf('|') + 1)).toList();
   String get albumKey => '$volume|$path';
   String get albumName =>
       path.split('/').where((p) => p.isNotEmpty).lastOrNull ?? '';
@@ -59,13 +70,15 @@ class Album {
   final int count, updated;
   final String sortName;
   final Photo? cover;
+  static final _technicalName = RegExp(r'^[a-zA-Z][\w]*(\.[\w-]+){2,}$');
+  static final _chineseText = RegExp(r'[\u3400-\u9fff]');
   String get key => '$volume|$path';
   String get name =>
       path.split('/').where((s) => s.isNotEmpty).lastOrNull ?? '';
   bool get technical =>
-      RegExp(r'^[a-zA-Z][\w]*(\.[\w-]+){2,}$').hasMatch(name) ||
+      _technicalName.hasMatch(name) ||
       path.toLowerCase().contains('android/data/');
-  bool get chinese => RegExp(r'[\u3400-\u9fff]').hasMatch(name);
+  bool get chinese => _chineseText.hasMatch(name);
   String get searchText => '$name $path $sortName'.toLowerCase();
 
   /// Mirrors MediaBridge's destination-directory restriction. Other albums
@@ -81,14 +94,16 @@ class LibrarySnapshot {
   const LibrarySnapshot({
     this.photos = const [],
     this.emptyAlbums = const [],
-    this.permission = 'denied',
+    this.permission = PhotoPermission.denied,
     this.sortNames = const {},
   });
   final List<Photo> photos;
   final List<Album> emptyAlbums;
-  final String permission;
+  final PhotoPermission permission;
   final Map<String, String> sortNames;
-  bool get accessible => permission == 'full' || permission == 'limited';
+  bool get accessible =>
+      permission == PhotoPermission.full ||
+      permission == PhotoPermission.limited;
   List<Album> get albums {
     final grouped = <String, List<Photo>>{};
     for (final p in photos) {

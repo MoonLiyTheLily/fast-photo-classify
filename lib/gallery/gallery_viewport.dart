@@ -12,7 +12,7 @@ class GalleryViewport {
     required this.scrollOffset,
   });
 
-  static const horizontalPadding = 4.0;
+  static const horizontalPadding = 16.0;
   final Rect scrollBounds;
   final double filtersBottom, contentStart, scrollOffset;
 

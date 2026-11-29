@@ -7,6 +7,7 @@ import 'package:fastphoto/models/media_models.dart';
 import 'package:fastphoto/models/app_settings.dart';
 import 'package:fastphoto/shared/photo_hero.dart';
 import 'package:fastphoto/shared/interaction_tuning.dart';
+import 'package:fastphoto/models/photo_details.dart';
 
 class PhotoPreview extends StatefulWidget {
   const PhotoPreview({
@@ -299,7 +300,7 @@ class _PhotoDetailsState extends State<_PhotoDetails> {
         if (!widget.settings.showLocation)
           Text(context.l10n.enableLocationHint)
         else
-          FutureBuilder<Map<Object?, Object?>>(
+          FutureBuilder<PhotoDetails>(
             future: details,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
@@ -307,20 +308,19 @@ class _PhotoDetailsState extends State<_PhotoDetails> {
               }
               final data = snapshot.data;
               if (data == null) return const LinearProgressIndicator();
-              if (data['latitude'] == null) {
-                return Text(
-                  localizedMessage(
-                    context.l10n,
-                    data['locationStatus'] as String? ?? 'noPhotoLocation',
-                  ),
-                );
+              if (!data.hasLocation) {
+                return Text(switch (data.locationStatus) {
+                  PhotoLocationStatus.permissionRequired =>
+                    context.l10n.locationPermissionRequired,
+                  PhotoLocationStatus.readFailed =>
+                    context.l10n.photoLocationReadFailed,
+                  _ => context.l10n.noPhotoLocation,
+                });
               }
-              final lat = (data['latitude'] as num).toDouble(),
-                  lon = (data['longitude'] as num).toDouble();
+              final lat = data.latitude!, lon = data.longitude!;
               if (widget.settings.resolveAddress) {
                 address ??= widget.library
                     .reverseGeocode(lat, lon, locale: context.l10n.localeName)
-                    .timeout(const Duration(seconds: 7), onTimeout: () => null)
                     .catchError((Object _) => null);
               }
               return Column(

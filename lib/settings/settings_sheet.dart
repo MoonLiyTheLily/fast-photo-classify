@@ -3,19 +3,18 @@ import 'package:fastphoto/l10n/localization.dart';
 
 import 'package:fastphoto/data/media_library.dart';
 import 'package:fastphoto/models/app_settings.dart';
+import 'package:fastphoto/settings/settings_controller.dart';
 
 class SettingsSheet extends StatefulWidget {
   const SettingsSheet({
     super.key,
-    required this.settings,
+    required this.controller,
     required this.library,
-    required this.onChanged,
     this.onOrganize,
     this.onTutorial,
   });
-  final AppSettings settings;
+  final SettingsController controller;
   final MediaLibrary library;
-  final VoidCallback onChanged;
   final VoidCallback? onOrganize;
   final VoidCallback? onTutorial;
   @override
@@ -23,10 +22,30 @@ class SettingsSheet extends StatefulWidget {
 }
 
 class _SettingsSheetState extends State<SettingsSheet> {
-  AppSettings get s => widget.settings;
-  void change(VoidCallback callback) {
-    setState(callback);
-    widget.onChanged();
+  AppSettings get s => widget.controller.value;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_settingsChanged);
+  }
+
+  void _settingsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_settingsChanged);
+    super.dispose();
+  }
+
+  Future<void> change(AppSettings Function(AppSettings current) update) async {
+    try {
+      await widget.controller.update(update);
+    } catch (_) {
+      if (mounted) message(context.l10n.settingsSaveFailed);
+    }
   }
 
   void message(String text) {
@@ -38,7 +57,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
   @override
   Widget build(BuildContext context) => SafeArea(
     child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 4, 24, 28),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -59,30 +78,30 @@ class _SettingsSheetState extends State<SettingsSheet> {
           ),
           const SizedBox(height: 22),
           _label(context.l10n.language),
-          DropdownButtonFormField<AppLanguage>(
+          DropdownMenu<AppLanguage>(
             key: const ValueKey('language-selector'),
-            initialValue: s.language,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              border: OutlineInputBorder(),
-              isDense: true,
-            ),
-            items: [
-              DropdownMenuItem(
+            initialSelection: s.language,
+            expandedInsets: EdgeInsets.zero,
+            requestFocusOnTap: false,
+            enableSearch: false,
+            dropdownMenuEntries: [
+              DropdownMenuEntry(
                 value: AppLanguage.system,
-                child: Text(context.l10n.followSystemLanguage),
+                label: context.l10n.followSystemLanguage,
               ),
-              DropdownMenuItem(
+              DropdownMenuEntry(
                 value: AppLanguage.chinese,
-                child: Text(context.l10n.chineseLanguage),
+                label: context.l10n.chineseLanguage,
               ),
-              DropdownMenuItem(
+              DropdownMenuEntry(
                 value: AppLanguage.english,
-                child: Text(context.l10n.englishLanguage),
+                label: context.l10n.englishLanguage,
               ),
             ],
-            onChanged: (value) {
-              if (value != null) change(() => s.language = value);
+            onSelected: (value) {
+              if (value != null) {
+                change((current) => current.copyWith(language: value));
+              }
             },
           ),
           const SizedBox(height: 24),
@@ -103,7 +122,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
               ),
             ],
             selected: {s.theme},
-            onSelectionChanged: (v) => change(() => s.theme = v.first),
+            onSelectionChanged: (v) =>
+                change((current) => current.copyWith(theme: v.first)),
           ),
           const SizedBox(height: 24),
           _label(context.l10n.trayDirection),
@@ -132,7 +152,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
             ],
             showSelectedIcon: false,
             selected: {s.edge},
-            onSelectionChanged: (v) => change(() => s.edge = v.first),
+            onSelectionChanged: (v) =>
+                change((current) => current.copyWith(edge: v.first)),
           ),
           const SizedBox(height: 24),
           _label(context.l10n.albumDensity(s.albumColumns)),
@@ -142,7 +163,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
             max: 4,
             divisions: 2,
             label: context.l10n.columnCount(s.albumColumns),
-            onChanged: (v) => change(() => s.albumColumns = v.round()),
+            onChanged: (v) =>
+                change((current) => current.copyWith(albumColumns: v.round())),
           ),
           _label(context.l10n.photoDensity(s.photoColumns)),
           Slider(
@@ -151,16 +173,18 @@ class _SettingsSheetState extends State<SettingsSheet> {
             max: 6,
             divisions: 4,
             label: context.l10n.columnCount(s.photoColumns),
-            onChanged: (v) => change(() => s.photoColumns = v.round()),
+            onChanged: (v) =>
+                change((current) => current.copyWith(photoColumns: v.round())),
           ),
-          SwitchListTile.adaptive(
+          SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(context.l10n.groupByDate),
             subtitle: Text(context.l10n.groupByDateHint),
             value: s.groupByDate,
-            onChanged: (v) => change(() => s.groupByDate = v),
+            onChanged: (v) =>
+                change((current) => current.copyWith(groupByDate: v)),
           ),
-          SwitchListTile.adaptive(
+          SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(context.l10n.showLocation),
             subtitle: Text(context.l10n.showLocationHint),
@@ -172,7 +196,9 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   message(context.l10n.locationPermissionDenied);
                   return;
                 }
-                if (mounted) change(() => s.showLocation = v);
+                if (mounted) {
+                  await change((current) => current.copyWith(showLocation: v));
+                }
               } catch (_) {
                 if (context.mounted) {
                   message(context.l10n.locationPermissionFailed);
@@ -196,7 +222,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
               ),
             ],
             selected: {s.copy},
-            onSelectionChanged: (v) => change(() => s.copy = v.first),
+            onSelectionChanged: (v) =>
+                change((current) => current.copyWith(copy: v.first)),
           ),
           const SizedBox(height: 10),
           Text(
@@ -211,7 +238,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
               title: Text(context.l10n.resolveAddress),
               subtitle: Text(context.l10n.resolveAddressHint),
               value: s.resolveAddress,
-              onChanged: (v) => change(() => s.resolveAddress = v),
+              onChanged: (v) =>
+                  change((current) => current.copyWith(resolveAddress: v)),
             ),
           const SizedBox(height: 20),
           if (widget.onOrganize != null)

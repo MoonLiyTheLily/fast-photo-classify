@@ -1,0 +1,101 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Verify release tag
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Release tags must use vX.Y.Z, for example v0.1.0."
+            exit 1
+          fi
+          PUBSPEC_VERSION=$(awk '/^version:/ {print $2; exit}' pubspec.yaml)
+          PUBSPEC_VERSION="${PUBSPEC_VERSION%%+*}"
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "$PUBSPEC_VERSION" != "$TAG_VERSION" ]]; then
+            echo "Tag version $TAG_VERSION does not match pubspec.yaml version $PUBSPEC_VERSION."
+            exit 1
+          fi
+          echo "VERSION_NAME=$PUBSPEC_VERSION" >> "$GITHUB_ENV"
+          git fetch origin main
+          COMMIT=$(git rev-parse "${GITHUB_SHA}^{commit}")
+          if ! git merge-base --is-ancestor "$COMMIT" origin/main; then
+            echo "Release tags must point to a commit already on main."
+            exit 1
+          fi
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: flutter-actions/setup-flutter@v4.2
+        with:
+          version: 3.47.5
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - name: Prepare release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for secret in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!secret}" ]]; then
+              echo "Missing Actions secret for release signing: $secret"
+              exit 1
+            fi
+          done
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/fastphoto-release.keystore"
+          chmod 600 "$RUNNER_TEMP/fastphoto-release.keystore"
+      - name: Build versioned release APK
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/fastphoto-release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          VERSION_CODE="$GITHUB_RUN_NUMBER"
+          flutter build apk --release \
+            --build-name="$VERSION_NAME" \
+            --build-number="$VERSION_CODE"
+          APK_PATH="$RUNNER_TEMP/fastphoto-${VERSION_NAME}+${VERSION_CODE}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK_PATH"
+          {
+            echo "VERSION_NAME=$VERSION_NAME"
+            echo "VERSION_CODE=$VERSION_CODE"
+            echo "APK_PATH=$APK_PATH"
+          } >> "$GITHUB_ENV"
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            printf '版本号：%s\n构建号：%s\n\n' "$VERSION_NAME" "$VERSION_CODE"
+            printf '## 触发本次构建的提交\n\n'
+            git show -s --format='%s%n%n%b' "$GITHUB_SHA"
+          } > "$RUNNER_TEMP/release-notes.md"
+          gh release create "$GITHUB_REF_NAME" "$APK_PATH" \
+            --verify-tag \
+            --title "FastPhoto $VERSION_NAME" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --generate-notes

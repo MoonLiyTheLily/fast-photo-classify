@@ -1,7 +1,7 @@
 name: fastphoto
 description: 快速选择、拖放归类的本地照片整理工具。
 publish_to: none
-version: 0.3.4+7
+version: 0.3.5+8
 environment:
   sdk: ^3.13.4
 dependencies:
