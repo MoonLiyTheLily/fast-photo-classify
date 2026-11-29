@@ -7,6 +7,7 @@ import 'package:fastphoto/models/media_models.dart';
 import 'package:fastphoto/models/app_settings.dart';
 import 'package:fastphoto/organizer/album_picker.dart';
 import 'package:fastphoto/organizer/organizer_selection.dart';
+import 'package:fastphoto/organizer/organizer_draft.dart';
 
 enum OrganizerTab { source, target, classification, plans }
 
@@ -29,7 +30,7 @@ class OrganizerSheet extends StatefulWidget {
 
 class _OrganizerSheetState extends State<OrganizerSheet>
     with SingleTickerProviderStateMixin {
-  late final draft = AppSettings.fromMap(widget.settings.toMap());
+  late final draft = OrganizerDraft(widget.settings);
   late final tabs = TabController(
     length: OrganizerTab.values.length,
     vsync: this,
@@ -69,7 +70,7 @@ class _OrganizerSheetState extends State<OrganizerSheet>
             )
             .join(context.l10n.listSeparator);
   void _apply() {
-    if (valid) Navigator.pop(context, draft);
+    if (valid) Navigator.pop(context, draft.applyTo(widget.settings));
   }
 
   Future<void> _savePlan() async {
@@ -228,6 +229,13 @@ class _OrganizerSheetState extends State<OrganizerSheet>
     ],
   );
 
+  String _tabDescription() => switch (OrganizerTab.values[tabs.index]) {
+    OrganizerTab.source => context.l10n.sourceAlbumsDescription,
+    OrganizerTab.target => context.l10n.targetAlbumsDescription,
+    OrganizerTab.classification => context.l10n.classificationRulesDescription,
+    OrganizerTab.plans => context.l10n.plansDescription,
+  };
+
   @override
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
@@ -235,7 +243,7 @@ class _OrganizerSheetState extends State<OrganizerSheet>
       children: [
         if (!keyboardOpen)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+            padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
             child: Row(
               children: [
                 Expanded(
@@ -261,6 +269,18 @@ class _OrganizerSheetState extends State<OrganizerSheet>
             Tab(text: context.l10n.plans),
           ],
         ),
+        if (!keyboardOpen)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _tabDescription(),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(height: 1.5),
+              ),
+            ),
+          ),
         if (OrganizerTab.values[tabs.index] != OrganizerTab.plans &&
             !keyboardOpen)
           Padding(

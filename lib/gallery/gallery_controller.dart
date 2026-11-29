@@ -8,14 +8,18 @@ import 'package:fastphoto/models/media_models.dart';
 import 'package:fastphoto/models/app_settings.dart';
 import 'package:fastphoto/gallery/selection_state.dart';
 import 'package:fastphoto/models/transfer_result.dart';
+import 'package:fastphoto/settings/settings_controller.dart';
+import 'package:fastphoto/models/media_error.dart';
 
 /// Only one gallery gesture can own the photo grid at a time.
 enum GalleryInteraction { idle, sweeping, dragging }
 
-String describeGalleryError(Object error) => switch (error) {
-  PlatformException() => error.message ?? 'operationIncomplete',
-  StateError() => error.message,
-  _ => 'operationRetry',
+MediaError describeGalleryError(Object error) => switch (error) {
+  PlatformException() => MediaError.fromCode(
+    error.message ?? MediaErrorCode.operationIncomplete.name,
+  ),
+  StateError() => MediaError.fromCode(error.message),
+  _ => const MediaError(MediaErrorCode.operationRetry),
 };
 
 /// Owns photo data, filtering, transfers and the refresh queue. The page owns
@@ -25,15 +29,18 @@ String describeGalleryError(Object error) => switch (error) {
 class GalleryController extends ChangeNotifier {
   GalleryController({
     required this.library,
-    required this.settings,
+    required this.settingsController,
     required this.onNotice,
-  }) {
+  }) : _viewSettings = settingsController.value {
+    settingsController.addListener(_settingsDidChange);
     _changes = library.changes.listen((_) => requestReload(), onError: (_) {});
   }
 
   final MediaLibrary library;
-  final AppSettings settings;
-  final ValueChanged<String> onNotice;
+  final SettingsController settingsController;
+  AppSettings get settings => settingsController.value;
+  AppSettings _viewSettings;
+  final ValueChanged<MediaError> onNotice;
   final selection = PhotoSelection();
   late final StreamSubscription<void> _changes;
   bool _disposed = false;
@@ -51,7 +58,7 @@ class GalleryController extends ChangeNotifier {
   bool _isLoading = true;
   bool _isRefreshing = false;
   bool _isTransferring = false;
-  String? _loadError;
+  MediaError? _loadError;
 
   List<Album> get albums => _albums;
   List<Album> get browseAlbums => _browseAlbums;
@@ -64,7 +71,7 @@ class GalleryController extends ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get isRefreshing => _isRefreshing;
   bool get isTransferring => _isTransferring;
-  String? get loadError => _loadError;
+  MediaError? get loadError => _loadError;
 
   PhotoFilter _filter = PhotoFilter.all;
   PhotoFilter get filter => _filter;
@@ -222,31 +229,29 @@ class GalleryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> settingsChanged() async {
-    _updateView();
-    await saveSettings();
-  }
-
-  Future<void> saveSettings() async {
-    try {
-      await library.saveSettings(settings);
-    } catch (_) {
-      if (!_disposed) onNotice('settingsSaveFailed');
-    }
+  void _settingsDidChange() {
+    if (_disposed) return;
+    final previous = _viewSettings;
+    final next = settings;
+    _viewSettings = next;
+    final viewChanged =
+        previous.sourceAll != next.sourceAll ||
+        previous.targetAll != next.targetAll ||
+        previous.albumSort != next.albumSort ||
+        previous.hideTechnical != next.hideTechnical ||
+        !listEquals(previous.sourceKeys, next.sourceKeys) ||
+        !listEquals(previous.targetKeys, next.targetKeys) ||
+        !listEquals(previous.excludedTargets, next.excludedTargets) ||
+        !mapEquals(previous.albumRules, next.albumRules) ||
+        !mapEquals(previous.recentTargets, next.recentTargets);
+    if (!viewChanged && previous.groupByDate == next.groupByDate) return;
+    if (viewChanged) _deriveView();
+    notifyListeners();
   }
 
   Future<void> applyOrganizerSettings(AppSettings draft) {
-    settings.sourceKeys = List.of(draft.sourceKeys);
-    settings.targetKeys = List.of(draft.targetKeys);
-    settings.sourceAll = draft.sourceAll;
-    settings.targetAll = draft.targetAll;
-    settings.albumRules = Map.of(draft.albumRules);
-    settings.albumSort = draft.albumSort;
-    settings.hideTechnical = draft.hideTechnical;
-    settings.excludedTargets = List.of(draft.excludedTargets);
-    settings.plans = List.of(draft.plans);
     selection.clear();
-    return settingsChanged();
+    return settingsController.replace(draft);
   }
 
   Future<void> requestPermission() async {
@@ -259,17 +264,18 @@ class GalleryController extends ChangeNotifier {
     if (_disposed) return;
     if (!settings.targetAll) {
       final key = 'external_primary|Pictures/$name/';
-      if (!settings.targetKeys.contains(key)) settings.targetKeys.add(key);
-      await saveSettings();
+      if (!settings.targetKeys.contains(key)) {
+        await settingsController.update(
+          (current) =>
+              current.copyWith(targetKeys: [...current.targetKeys, key]),
+        );
+      }
     }
     await requestReload();
   }
 
   Future<TransferResult?> transferSelectionTo(Album album) async {
     if (selection.isEmpty || _isTransferring || _disposed) return null;
-    if (!album.isSupportedDestination) {
-      throw StateError('unsupportedDestination');
-    }
     _isTransferring = true;
     notifyListeners();
     try {
@@ -281,9 +287,20 @@ class GalleryController extends ChangeNotifier {
       if (_disposed) return result;
       selection.removeAll([...result.successfulIds, ...result.skippedIds]);
       if (result.successfulIds.isNotEmpty) {
-        settings.recentTargets[album.key] =
-            DateTime.now().millisecondsSinceEpoch;
-        await saveSettings();
+        try {
+          await settingsController.update(
+            (current) => current.copyWith(
+              recentTargets: {
+                ...current.recentTargets,
+                album.key: DateTime.now().millisecondsSinceEpoch,
+              },
+            ),
+          );
+        } catch (_) {
+          if (!_disposed) {
+            onNotice(const MediaError(MediaErrorCode.settingsSaveFailed));
+          }
+        }
       }
       return result;
     } finally {
@@ -298,6 +315,7 @@ class GalleryController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    settingsController.removeListener(_settingsDidChange);
     _changes.cancel();
     selection.dispose();
     super.dispose();

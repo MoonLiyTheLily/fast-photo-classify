@@ -6,7 +6,7 @@ class AlbumTrayLayout {
   const AlbumTrayLayout({required this.columns});
 
   final int columns;
-  static const padding = EdgeInsets.fromLTRB(16, 6, 16, 28);
+  static const padding = EdgeInsets.fromLTRB(20, 4, 20, 24);
 
   SliverGridDelegateWithFixedCrossAxisCount get gridDelegate =>
       SliverGridDelegateWithFixedCrossAxisCount(

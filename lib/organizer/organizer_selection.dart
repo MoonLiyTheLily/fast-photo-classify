@@ -1,5 +1,5 @@
 import 'package:fastphoto/models/media_models.dart';
-import 'package:fastphoto/models/app_settings.dart';
+import 'package:fastphoto/organizer/organizer_draft.dart';
 
 enum AlbumScope { source, target }
 
@@ -8,7 +8,7 @@ enum AlbumScope { source, target }
 class AlbumScopeEditor {
   AlbumScopeEditor(this.draft, this.scope);
 
-  final AppSettings draft;
+  final OrganizerDraft draft;
   final AlbumScope scope;
 
   bool get includesAll => switch (scope) {
@@ -62,7 +62,7 @@ class AlbumScopeEditor {
 class AlbumClassificationEditor {
   AlbumClassificationEditor(this.draft);
 
-  final AppSettings draft;
+  final OrganizerDraft draft;
   Set<String> get organizedKeys =>
       draft.albumRules.keys.where(draft.albumOrganized).toSet();
 

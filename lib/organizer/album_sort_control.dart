@@ -12,33 +12,30 @@ class AlbumSortControl extends StatelessWidget {
   final AlbumSort value;
   final ValueChanged<AlbumSort> onChanged;
   @override
-  Widget build(BuildContext context) => DropdownButtonHideUnderline(
-    child: DropdownButton<AlbumSort>(
-      key: const ValueKey('album-sort'),
-      value: value,
+  Widget build(BuildContext context) => DropdownMenu<AlbumSort>(
+    key: const ValueKey('album-sort'),
+    initialSelection: value,
+    expandedInsets: EdgeInsets.zero,
+    requestFocusOnTap: false,
+    enableSearch: false,
+    textStyle: const TextStyle(fontSize: 14),
+    inputDecorationTheme: const InputDecorationThemeData(
       isDense: true,
-      isExpanded: true,
-      items: [
-        DropdownMenuItem(
-          value: AlbumSort.smart,
-          child: Text(
-            context.l10n.sortSmart,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        DropdownMenuItem(
-          value: AlbumSort.recent,
-          child: Text(
-            context.l10n.sortRecent,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ],
-      onChanged: (v) {
-        if (v != null) onChanged(v);
-      },
+      filled: false,
+      border: InputBorder.none,
+      enabledBorder: InputBorder.none,
+      focusedBorder: InputBorder.none,
+      contentPadding: EdgeInsets.zero,
     ),
+    dropdownMenuEntries: [
+      DropdownMenuEntry(value: AlbumSort.smart, label: context.l10n.sortSmart),
+      DropdownMenuEntry(
+        value: AlbumSort.recent,
+        label: context.l10n.sortRecent,
+      ),
+    ],
+    onSelected: (value) {
+      if (value != null) onChanged(value);
+    },
   );
 }

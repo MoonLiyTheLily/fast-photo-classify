@@ -6,12 +6,14 @@ import 'package:fastphoto/data/media_library.dart';
 import 'package:fastphoto/models/media_models.dart';
 import 'package:fastphoto/models/app_settings.dart';
 import 'package:fastphoto/models/transfer_result.dart';
+import 'package:fastphoto/models/photo_details.dart';
+import 'package:fastphoto/models/media_error.dart';
 
 class FakeLibrary implements MediaLibrary {
   FakeLibrary({
     int photoCount = 90,
     int albumCount = 30,
-    this.permission = 'full',
+    this.permission = PhotoPermission.full,
   }) {
     photos = List.generate(
       photoCount,
@@ -30,8 +32,8 @@ class FakeLibrary implements MediaLibrary {
       (i) => Album(path: 'Pictures/相册 ${i.toString().padLeft(2, '0')}/'),
     );
   }
-  final settings = AppSettings(tutorialSeen: true);
-  String permission;
+  AppSettings settings = AppSettings(tutorialSeen: true);
+  PhotoPermission permission;
   late List<Photo> photos;
   late List<Album> albums;
   List<String>? transferred;
@@ -47,11 +49,12 @@ class FakeLibrary implements MediaLibrary {
   Future<AppSettings> loadSettings() async => settings;
   @override
   Future<void> saveSettings(AppSettings settings) async {
+    this.settings = settings;
     saves++;
   }
 
   @override
-  Future<String> requestPermission() async => permission;
+  Future<PhotoPermission> requestPermission() async => permission;
   @override
   Future<bool> requestLocation() async => true;
   @override
@@ -73,7 +76,7 @@ class FakeLibrary implements MediaLibrary {
   }) async {}
   @override
   Future<LibrarySnapshot> load() async => LibrarySnapshot(
-    photos: permission == 'denied' ? [] : photos,
+    photos: permission == PhotoPermission.denied ? [] : photos,
     emptyAlbums: albums,
     permission: permission,
   );
@@ -82,10 +85,8 @@ class FakeLibrary implements MediaLibrary {
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
   );
   @override
-  Future<Map<Object?, Object?>> details(String id, bool location) async => {
-    'latitude': 31.2304,
-    'longitude': 121.4737,
-  };
+  Future<PhotoDetails> details(String id, bool location) async =>
+      const PhotoDetails(latitude: 31.2304, longitude: 121.4737);
   @override
   Future<void> createAlbum(String name) async {
     albums.add(Album(path: 'Pictures/$name/'));
@@ -106,7 +107,12 @@ class FakeLibrary implements MediaLibrary {
       failures: failTransfer
           ? ids
                 .skip(1)
-                .map((id) => TransferFailure(photoId: id, reason: '测试写入失败'))
+                .map(
+                  (id) => TransferFailure(
+                    photoId: id,
+                    reason: MediaError.fromCode('测试写入失败'),
+                  ),
+                )
                 .toList()
           : [],
     );

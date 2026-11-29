@@ -32,8 +32,8 @@ class GalleryLayout {
             DateUtils.isSameDay(d, photos[end].date)) {
           end++;
         }
-        rows.add(GalleryRow(top: y, height: 58, start: i, end: end, date: d));
-        y += 58;
+        rows.add(GalleryRow(top: y, height: 52, start: i, end: end, date: d));
+        y += 52;
       }
       while (i < end) {
         final next = math.min(end, i + columns);
@@ -48,7 +48,7 @@ class GalleryLayout {
     }
     height = y;
   }
-  static const gap = 3.0;
+  static const gap = 4.0;
   final List<Photo> photos;
   final int columns;
   final double width;

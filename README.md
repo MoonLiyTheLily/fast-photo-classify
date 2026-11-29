@@ -16,7 +16,7 @@ This project does not contain human-written code. It's entirely produced by GPT 
 - **快速选照片**：长按进入选择，连续滑动批量选取，反向滑动撤回本轮新增选择；也可按日期整组选取。
 - **拖放整理**：长按已选照片，将照片堆拖入目标相册；支持相册列表滚动、边缘自动滚动，以及“放入相册”按钮操作。
 - **移动与复制**：默认移动原图，也可切换为复制。移动请求通过系统授权，同名文件不会被覆盖。
-- **整理范围与方案**：选择源相册和目标相册，保存常用方案；通过归类规则区分“待整理”和“已归类”。
+- **整理范围与方案**：选择源相册和目标相册，保存常用方案；通过归类规则区分“待整理”和“已整理”。
 - **相册浏览**：搜索相册，按中文拼音或最近更新排序，新建相册，浏览指定目录。
 - **照片预览**：双指或双击缩放，上滑查看详情，下滑退出；可查看拍摄位置并打开地图。
 - **个性化设置**：中文、英文或跟随系统语言，明亮、深色或跟随系统主题，网格密度、日期分组，以及四个方向的整理面板。
@@ -28,7 +28,7 @@ This project does not contain human-written code. It's entirely produced by GPT 
 3. 长按任意已选照片，将照片堆拖入目标相册并松手；也可点击底部“放入相册”。
 4. 移动照片时，根据系统提示确认授权。取消拖放或拒绝授权后，选择会保留。
 
-长按“待整理”设置源相册，长按“已归类”设置目标相册。所有相册默认未归类，需要在“归类规则”中明确指定；选择源或目标不会改变归类状态。常用整理范围可手动保存为方案。
+长按“待整理”设置源相册，长按“已整理”设置目标相册。所有相册默认未归类，需要在“归类规则”中明确指定；选择源或目标不会改变归类状态。常用整理范围可手动保存为方案。
 
 ## 照片与隐私
 
@@ -70,13 +70,14 @@ flutter build apk --release
 ### 检查与测试
 
 ```sh
+dart format --output=none --set-exit-if-changed lib test integration_test
 flutter analyze
 flutter test
 ```
 
-单元与组件测试位于 [test/](test/)，覆盖选择、手势、布局、整理规则、权限状态和失败后的选择保留等行为。
+[test/](test/) 只保留选择、拖放、整理流程、预览和异步刷新的核心回归，不用测试固定命名、逐条翻译或简单数据转换等微小约定。GitHub Actions 会在 push 到 main 或以 main 为目标的 pull request 时执行上述检查，通过后构建 Release APK，并将 `fastphoto-release-apk` 构建产物保留 14 天；也可在 Actions 页面手动运行 `check`。该包使用开发签名，但启用了正常的 Release 优化，适合日常体验和性能验证。配置见 [.github/workflows/check.yml](.github/workflows/check.yml)。
 
-[integration_test/](integration_test/) 包含 Android 原生集成测试，会操作测试照片和应用设置，只应在隔离模拟器上运行。图片准备要求见各测试文件开头的注释。[照片移动与复制测试](integration_test/media_roundtrip_test.dart) 需要两个不同相册各一张同名的 `FP_QA_001.jpg`，并确保目标和复制测试相册没有上次留下的测试图；照片访问提示选择允许全部，第一次写入确认选择拒绝，后续确认选择允许。
+[integration_test/media_roundtrip_test.dart](integration_test/media_roundtrip_test.dart) 是唯一保留的设备集成测试，覆盖真实照片移动、复制、同名冲突和授权取消。它会操作测试照片和应用设置，只应在隔离模拟器上运行。准备两个不同相册各一张同名的 `FP_QA_001.jpg`，并确保目标和复制测试相册没有上次留下的测试图；照片访问提示选择允许全部，第一次写入确认选择拒绝，后续确认选择允许。
 
 ## 项目结构
 
@@ -87,10 +88,10 @@ lib/
   l10n/             # ARB 翻译资源与生成的本地化代码
   models/           # 照片、相册、设置与整理方案
   data/             # Android 接口与缩略图缓存
-  gallery/          # 图库、选择与手势
-  organizer/        # 整理范围、相册选择与拖放面板
+  gallery/          # 图库、选择、手势与拖放面板
+  organizer/        # 整理范围、相册选择与方案
   preview/          # 照片预览与详情
-  settings/         # 设置界面
+  settings/         # 设置状态与界面
   shared/           # 共用组件与交互参数
 android/            # Android 工程与 Kotlin MediaStore 实现
 test/               # 单元与组件测试
