@@ -1,5 +1,6 @@
-本项目不含有人工编写的代码。全部使用 GPT 6 Astra/6.1 Sol 完成。
-This project does not contain human-written code. It's entirely produced by GPT 6 Astra/6.1 Sol.
+本项目不含有人工编写的代码。
+
+This project does not contain human-written code.
 
 # 速理 Fastphoto
 
