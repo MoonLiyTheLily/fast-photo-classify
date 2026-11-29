@@ -60,7 +60,7 @@ flutter test
 
 ## 自动发布
 
-[release.yml](.github/workflows/release.yml) 由 `vX.Y.Z` 标签触发，标签必须指向已经进入 main 的提交。版本号以 `pubspec.yaml` 的 `version` 为准，标签中的 `X.Y.Z` 必须与 `+` 前部分一致；构建号使用该工作流的运行序号，从 1 开始且不加偏移。
+[release.yml](.github/workflows/release.yml) 由 `vX.Y.Z` 标签触发，标签必须指向已经进入 main 的提交。版本号和构建号均直接使用 `pubspec.yaml` 的 `version`，不再用 Actions 运行序号覆盖；标签中的 `X.Y.Z` 必须与 `+` 前部分一致。
 
 例如 `pubspec.yaml` 为 `version: 0.4.0+8` 时，应使用 `v0.4.0`：
 
@@ -71,7 +71,7 @@ git tag v0.4.0
 git push origin v0.4.0
 ```
 
-发布记录名为 `FastPhoto 0.4.0`，安装包名为 `fastphoto-0.4.0+1.apk`。说明中会列出触发提交的标题、正文和 GitHub 生成的变更摘要。重跑同一标签不会增加构建号。
+发布记录名为 `FastPhoto 0.4.0`，安装包名为 `fastphoto-0.4.0+8.apk`。说明中会列出触发提交的标题、正文和 GitHub 生成的变更摘要。每次发布前应在 `pubspec.yaml` 中更新版本，构建号不能小于设备上已安装的版本。
 
 ## 项目结构
 

@@ -27,13 +27,12 @@ jobs:
             exit 1
           fi
           PUBSPEC_VERSION=$(awk '/^version:/ {print $2; exit}' pubspec.yaml)
-          PUBSPEC_VERSION="${PUBSPEC_VERSION%%+*}"
           TAG_VERSION="${GITHUB_REF_NAME#v}"
-          if [[ "$PUBSPEC_VERSION" != "$TAG_VERSION" ]]; then
-            echo "Tag version $TAG_VERSION does not match pubspec.yaml version $PUBSPEC_VERSION."
+          if [[ "${PUBSPEC_VERSION%%+*}" != "$TAG_VERSION" ]]; then
+            echo "Tag version $TAG_VERSION does not match pubspec.yaml version ${PUBSPEC_VERSION%%+*}."
             exit 1
           fi
-          echo "VERSION_NAME=$PUBSPEC_VERSION" >> "$GITHUB_ENV"
+          echo "PUBSPEC_VERSION=$PUBSPEC_VERSION" >> "$GITHUB_ENV"
           git fetch origin main
           COMMIT=$(git rev-parse "${GITHUB_SHA}^{commit}")
           if ! git merge-base --is-ancestor "$COMMIT" origin/main; then
@@ -74,28 +73,21 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          VERSION_CODE="$GITHUB_RUN_NUMBER"
-          flutter build apk --release \
-            --build-name="$VERSION_NAME" \
-            --build-number="$VERSION_CODE"
-          APK_PATH="$RUNNER_TEMP/fastphoto-${VERSION_NAME}+${VERSION_CODE}.apk"
+          flutter build apk --release
+          APK_PATH="$RUNNER_TEMP/fastphoto-$PUBSPEC_VERSION.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$APK_PATH"
-          {
-            echo "VERSION_NAME=$VERSION_NAME"
-            echo "VERSION_CODE=$VERSION_CODE"
-            echo "APK_PATH=$APK_PATH"
-          } >> "$GITHUB_ENV"
+          echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
-            printf '版本号：%s\n构建号：%s\n\n' "$VERSION_NAME" "$VERSION_CODE"
+            printf '版本：%s\n\n' "$PUBSPEC_VERSION"
             printf '## 触发本次构建的提交\n\n'
             git show -s --format='%s%n%n%b' "$GITHUB_SHA"
           } > "$RUNNER_TEMP/release-notes.md"
           gh release create "$GITHUB_REF_NAME" "$APK_PATH" \
             --verify-tag \
-            --title "FastPhoto $VERSION_NAME" \
+            --title "FastPhoto ${PUBSPEC_VERSION%%+*}" \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             --generate-notes
