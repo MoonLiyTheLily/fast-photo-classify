@@ -66,8 +66,6 @@ flutter build apk --release
 
 生成的安装包位于 `build/app/outputs/flutter-apk/app-release.apk`。
 
-当前 Release 构建仍使用开发签名，适合本地体验；正式分发前需要在 [Android 构建配置](android/app/build.gradle.kts) 中接入自己的发布签名。签名文件和密码配置不应提交到仓库。
-
 ### 检查与测试
 
 ```sh
