@@ -40,28 +40,15 @@ Future<TestGesture> hold(WidgetTester tester, int i, {int pointer = 1}) async {
 }
 
 void main() {
-  test(
-    'range selection retracts new range while preserving older selections',
-    () {
-      final photos = FakeLibrary(photoCount: 12).photos;
-      expect(rangeSelection(photos, {'p9'}, 2, 6), {
-        'p2',
-        'p3',
-        'p4',
-        'p5',
-        'p6',
-        'p9',
-      });
-      expect(rangeSelection(photos, {'p9'}, 2, 3), {'p2', 'p3', 'p9'});
-      expect(rangeSelection(photos, {'p9'}, 5, 2), {
-        'p2',
-        'p3',
-        'p4',
-        'p5',
-        'p9',
-      });
-    },
-  );
+  test('incremental sweep preserves selections outside the current range', () {
+    final photos = FakeLibrary(photoCount: 12).photos;
+    final selected = PhotoSelection()..add('p9');
+    final sweep = SweepSelection(photos, selected, 2)..move(6);
+    expect(selected.toSet(), {'p2', 'p3', 'p4', 'p5', 'p6', 'p9'});
+    sweep.move(3);
+    expect(selected.toSet(), {'p2', 'p3', 'p9'});
+    selected.dispose();
+  });
   test('layout excludes date headers and missing cells in partial rows', () {
     final items = FakeLibrary(photoCount: 5).photos;
     final layout = GalleryLayout(items, 3, 306, true);
@@ -71,7 +58,9 @@ void main() {
     expect(layout.indexAt(const Offset(400, 100)), isNull);
   });
   test('organized state defaults to false and uses explicit album rules and copy references', () {
-    final settings = AppSettings();
+    final settings = AppSettings(
+      albumRules: const {'external_primary|Pictures/旅行/': true},
+    );
     final p = Photo(
       id: '1',
       name: 'a',
@@ -80,7 +69,6 @@ void main() {
       date: DateTime(2026),
     );
     expect(settings.isOrganized(p), false);
-    settings.albumRules['external_primary|Pictures/旅行/'] = true;
     expect(
       settings.isOrganized(
         Photo(
@@ -89,7 +77,7 @@ void main() {
           path: 'DCIM/Camera/',
           volume: 'external_primary',
           date: DateTime(2026),
-          copyAlbums: ['Pictures/旅行/'],
+          copyAlbumKeys: ['external_primary|Pictures/旅行/'],
         ),
       ),
       true,
@@ -133,7 +121,8 @@ void main() {
 
   for (final edge in TrayEdge.values) {
     testWidgets('drop into album from ${edge.name}', (tester) async {
-      final library = FakeLibrary()..settings.edge = edge;
+      final library = FakeLibrary();
+      library.settings = library.settings.copyWith(edge: edge);
       await startApp(tester, library);
       await tester.longPress(photo(0));
       await tester.pumpAndSettle();
@@ -254,7 +243,7 @@ void main() {
   });
 
   testWidgets('denied access offers request and settings', (tester) async {
-    await startApp(tester, FakeLibrary(permission: 'denied'));
+    await startApp(tester, FakeLibrary(permission: PhotoPermission.denied));
     expect(find.text('允许访问照片'), findsOneWidget);
     expect(find.text('在系统设置中授权'), findsOneWidget);
     expect(find.byType(PhotoTile), findsNothing);
@@ -264,7 +253,7 @@ void main() {
   ) async {
     await startApp(
       tester,
-      FakeLibrary(permission: 'limited'),
+      FakeLibrary(permission: PhotoPermission.limited),
       size: const Size(360, 740),
     );
     expect(find.text('仅显示你授权的照片'), findsOneWidget);
@@ -276,10 +265,12 @@ void main() {
   testWidgets('dark theme and dense side tray have no overflow', (
     tester,
   ) async {
-    final library = FakeLibrary()
-      ..settings.theme = ThemeMode.dark
-      ..settings.edge = TrayEdge.right
-      ..settings.albumColumns = 4;
+    final library = FakeLibrary();
+    library.settings = library.settings.copyWith(
+      theme: ThemeMode.dark,
+      edge: TrayEdge.right,
+      albumColumns: 4,
+    );
     await startApp(tester, library, size: const Size(360, 740));
     await tester.tap(find.byType(ActionChip));
     await tester.pumpAndSettle();

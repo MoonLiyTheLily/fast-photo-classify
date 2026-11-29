@@ -38,6 +38,44 @@ class PhotoSelection extends SetBase<String> {
     return true;
   }
 
+  @override
+  void addAll(Iterable<String> elements) {
+    var changed = false;
+    for (final value in elements) {
+      if (_ids.add(value)) {
+        _cells[value]?.value = true;
+        changed = true;
+      }
+    }
+    if (changed) count.value = length;
+  }
+
+  @override
+  void removeAll(Iterable<Object?> elements) {
+    var changed = false;
+    for (final value in elements) {
+      if (_ids.remove(value)) {
+        _cells[value]?.value = false;
+        changed = true;
+      }
+    }
+    if (changed) count.value = length;
+  }
+
+  @override
+  void removeWhere(bool Function(String) test) =>
+      removeAll(_ids.where(test).toList());
+
+  @override
+  void clear() {
+    if (_ids.isEmpty) return;
+    for (final id in _ids) {
+      _cells[id]?.value = false;
+    }
+    _ids.clear();
+    count.value = 0;
+  }
+
   void dispose() {
     for (final cell in _cells.values) {
       cell.dispose();
@@ -74,20 +112,4 @@ class SweepSelection {
     }
     current = next;
   }
-}
-
-/// Extends the current gesture's contiguous range without losing older selections.
-Set<String> rangeSelection(
-  List<Photo> photos,
-  Set<String> baseline,
-  int anchor,
-  int current,
-) {
-  final result = {...baseline};
-  final start = anchor < current ? anchor : current;
-  final end = anchor > current ? anchor : current;
-  for (var i = start; i <= end; i++) {
-    result.add(photos[i].id);
-  }
-  return result;
 }

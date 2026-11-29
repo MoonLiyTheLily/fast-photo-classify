@@ -1,3 +1,5 @@
+import 'package:fastphoto/models/media_error.dart';
+
 /// The platform contract is decoded once, before it reaches gallery logic.
 class TransferResult {
   const TransferResult({
@@ -14,7 +16,10 @@ class TransferResult {
       for (final failure in data['failures'] as List? ?? const [])
         TransferFailure(
           photoId: (failure as Map)['id'] as String,
-          reason: failure['reason'] as String? ?? 'unspecifiedReason',
+          reason: MediaError.fromCode(
+            failure['reason'] as String? ??
+                MediaErrorCode.unspecifiedReason.name,
+          ),
         ),
     ],
     cancelled: data['cancelled'] == true,
@@ -30,5 +35,5 @@ class TransferFailure {
   const TransferFailure({required this.photoId, required this.reason});
 
   final String photoId;
-  final String reason;
+  final MediaError reason;
 }

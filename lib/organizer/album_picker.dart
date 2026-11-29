@@ -99,7 +99,7 @@ class AlbumPicker extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '${labels.selected} · ${chosen.length}${includesAll ? context.l10n.allAlbumsSuffix : ''}',
+                    '${labels.selected} · ${chosen.length}${includesAll ? '\n${context.l10n.allAlbumsSuffix}' : ''}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600),
@@ -272,7 +272,7 @@ class AlbumPicker extends StatelessWidget {
                       Icon(
                         Icons.folder_outlined,
                         size: 30,
-                        color: colors.primary,
+                        color: colors.onSurfaceVariant,
                       ),
                     Positioned(
                       right: 5,

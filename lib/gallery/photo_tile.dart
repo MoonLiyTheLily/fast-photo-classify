@@ -40,11 +40,11 @@ class PhotoTile extends StatelessWidget {
                 duration: ModalRoute.isCurrentOf(context) == false
                     ? Duration.zero
                     : InteractionTuning.selection,
-                padding: EdgeInsets.all(selected ? 6 : 0),
+                padding: EdgeInsets.all(selected ? 5 : 0),
                 child: PhotoHero(
                   photo: photo,
                   cache: cache,
-                  radius: selected ? 10 : 2,
+                  radius: selected ? 8 : 6,
                 ),
               ),
               if (selected)
@@ -52,14 +52,14 @@ class PhotoTile extends StatelessWidget {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       border: Border.all(color: primary, width: 2),
-                      borderRadius: BorderRadius.circular(3),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                   ),
                 ),
               if (organized)
                 Positioned(
-                  left: selected ? 10 : 5,
-                  bottom: selected ? 10 : 5,
+                  left: selected ? 10 : 6,
+                  bottom: selected ? 10 : 6,
                   child: Tooltip(
                     message: (photo.copyAlbums.isNotEmpty
                         ? context.l10n.photoInMultipleAlbums(
@@ -91,37 +91,26 @@ class PhotoTile extends StatelessWidget {
                 Positioned(
                   right: 0,
                   top: 0,
-                  child: Semantics(
-                    button: true,
-                    label: selected
-                        ? context.l10n.deselectPhotoNamed(photo.name)
-                        : context.l10n.selectPhotoNamed(photo.name),
-                    child: GestureDetector(
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Checkbox(
                       key: ValueKey('check-${photo.id}'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: onToggle,
-                      child: SizedBox(
-                        width: 44,
-                        height: 44,
-                        child: Center(
-                          child: Container(
-                            width: 24,
-                            height: 24,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: selected ? primary : Colors.black38,
-                              border: Border.all(color: Colors.white, width: 2),
-                            ),
-                            child: selected
-                                ? const Icon(
-                                    Icons.check,
-                                    size: 16,
-                                    color: Colors.white,
-                                  )
-                                : null,
-                          ),
-                        ),
+                      semanticLabel: selected
+                          ? context.l10n.deselectPhotoNamed(photo.name)
+                          : context.l10n.selectPhotoNamed(photo.name),
+                      value: selected,
+                      onChanged: (_) => onToggle(),
+                      shape: const CircleBorder(),
+                      side: const BorderSide(color: Colors.white, width: 2),
+                      fillColor: WidgetStateProperty.resolveWith(
+                        (states) => states.contains(WidgetState.selected)
+                            ? primary
+                            : Colors.black38,
                       ),
+                      checkColor: Colors.white,
+                      splashRadius: 18,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                   ),
                 ),

@@ -27,13 +27,13 @@ void main() {
     );
     final library = AndroidMediaLibrary();
     var initial = await library.load();
-    if (initial.permission != 'full') {
+    if (initial.permission != PhotoPermission.full) {
       await library.requestPermission();
       initial = await library.load();
     }
     expect(
       initial.permission,
-      'full',
+      PhotoPermission.full,
       reason:
           'Choose ALLOW ALL in the isolated emulator photo permission prompt.',
     );
@@ -51,7 +51,7 @@ void main() {
     expect(await library.thumbnail(first.id, 360), isNotEmpty);
     expect(await library.thumbnail(first.id, 1600), isNotEmpty);
     final location = await library.details(first.id, true);
-    expect(location['locationStatus'], isNotNull);
+    expect(location.locationStatus, isNotNull);
 
     await library.createAlbum(targetName);
     const target = Album(path: 'Pictures/$targetName/');
@@ -100,10 +100,11 @@ void main() {
     expect(skipped.skippedIds, [first.id]);
     expect(skipped.successfulIds, isEmpty);
 
-    final settings = AppSettings()
-      ..edge = TrayEdge.left
-      ..copy = true
-      ..albumColumns = 4;
+    final settings = AppSettings(
+      edge: TrayEdge.left,
+      copy: true,
+      albumColumns: 4,
+    );
     await library.saveSettings(settings);
     final saved = await library.loadSettings();
     expect(saved.edge, TrayEdge.left);
