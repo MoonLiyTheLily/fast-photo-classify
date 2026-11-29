@@ -41,10 +41,10 @@ flutter run
 构建 Release APK：
 
 ```sh
-flutter build apk --release
+flutter build apk --release --split-per-abi --target-platform android-arm64
 ```
 
-产物位于 `build/app/outputs/flutter-apk/app-release.apk`。
+产物位于 `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`。CI 会将其重命名为 `fastphoto-<版本>+<构建号>-arm64-v8a.apk`。
 
 ## 检查与自动构建
 
@@ -71,7 +71,7 @@ git tag v0.4.0
 git push origin v0.4.0
 ```
 
-发布记录名为 `FastPhoto 0.4.0`，安装包名为 `fastphoto-0.4.0+8.apk`。说明中会列出触发提交的标题、正文和 GitHub 生成的变更摘要。每次发布前应在 `pubspec.yaml` 中更新版本，构建号不能小于设备上已安装的版本。
+发布记录名为 `FastPhoto 0.4.0`，安装包名为 `fastphoto-0.4.0+8-arm64-v8a.apk`。说明中会列出触发提交的标题、正文和 GitHub 生成的变更摘要。每次发布前应在 `pubspec.yaml` 中更新版本，构建号不能小于设备上已安装的版本。
 
 ## 项目结构
 
@@ -95,7 +95,7 @@ integration_test/   # Android 原生集成测试
 
 ## 当前限制
 
-- 仅支持 Android 和照片，不支持视频、云相册、内容去重、批量重命名或删除。
+- 仅提供 arm64-v8a 的 Android APK，且只处理照片；不支持视频、云相册、内容去重、批量重命名或删除。
 - 整理目标限于可写入的 `Pictures/` 和 `DCIM/` 目录。
 - 跨存储卷移动暂不支持，可改用复制。
 - 只识别应用自身记录的副本关系，不推断其他软件创建的副本。

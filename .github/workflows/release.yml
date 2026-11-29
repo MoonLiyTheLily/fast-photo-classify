@@ -73,9 +73,9 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          flutter build apk --release
-          APK_PATH="$RUNNER_TEMP/fastphoto-$PUBSPEC_VERSION.apk"
-          cp build/app/outputs/flutter-apk/app-release.apk "$APK_PATH"
+          flutter build apk --release --split-per-abi --target-platform android-arm64
+          APK_PATH="$RUNNER_TEMP/fastphoto-$PUBSPEC_VERSION-arm64-v8a.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$APK_PATH"
           echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
       - name: Publish GitHub Release
         env:
